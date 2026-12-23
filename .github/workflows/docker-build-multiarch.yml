@@ -42,20 +42,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      tags: ${{ steps.metadata.outputs.tags }}
-      labels: ${{ steps.metadata.outputs.labels }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Determine Docker image metadata
-        id: metadata
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: |
-            ${{ env.DOCKERHUB_REPOSITORY }}
-            ${{ env.GHCR_REPOSITORY }}
-          flavor: |
-            latest=false
-          tags: ${{ inputs.tags }}
       - name: Set up build matrix
         id: matrix
         run: |
@@ -124,7 +112,6 @@ jobs:
         with:
           file: ${{ inputs.file }}
           platforms: linux/${{ matrix.arch }}
-          labels: ${{ needs.setup.outputs.labels }}
           build-args: ${{ inputs.build-args }}
           outputs: ${{ steps.setup.outputs.outputs }}
       - name: Export digest
@@ -173,22 +160,30 @@ jobs:
           path: ${{ runner.temp }}/digests
           pattern: digests-${{ inputs.repository }}-${{ inputs.primary-tag }}-*
           merge-multiple: true
+      - name: Determine metadata
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.DOCKERHUB_REPOSITORY }}
+            ${{ env.GHCR_REPOSITORY }}
+          flavor: latest=false
+          tags: ${{ inputs.tags }}
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
       - name: Create manifest list and push
         run: |
-          mapfile -t tags <<< "$TAGS"
-          tag_args=()
-          for tag in "${tags[@]}"; do
-            tag_args+=(--tag="$tag")
-          done
+          mapfile -t tags <<< "$DOCKER_METADATA_OUTPUT_TAGS"
+          mapfile -t annotations <<< "$DOCKER_METADATA_OUTPUT_ANNOTATIONS"
           images=()
           for ARCH in $ARCHES; do
             images+=("ghcr.io/$GHCR_USERNAME/$REPOSITORY@sha256:$(cat "$RUNNER_TEMP"/digests/"$REPOSITORY-$PRIMARY_TAG-$ARCH")")
           done
-          docker buildx imagetools create "${tag_args[@]}" "${images[@]}"
+          docker buildx imagetools create \
+            "${tags[@]/#/--tag=}" \
+            "${annotations[@]/#/--annotation=}" \
+            "${images[@]}"
         env:
-          DOCKERHUB_USERNAME: ${{ inputs.dockerhub-username }}
           GHCR_USERNAME: ${{ inputs.ghcr-username }}
           REPOSITORY: ${{ inputs.repository }}
           PRIMARY_TAG: ${{ inputs.primary-tag }}
           ARCHES: ${{ inputs.arches }}
-          TAGS: ${{ needs.setup.outputs.tags }}
