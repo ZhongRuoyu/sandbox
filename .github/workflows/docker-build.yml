@@ -34,7 +34,7 @@ defaults:
 jobs:
   sandbox:
     name: Build sandbox image
-    uses: ./.github/workflows/docker-build-multiarch.yml
+    uses: $/.github/workflows/docker-build-multiarch.yml
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     permissions:
@@ -55,7 +55,7 @@ jobs:
   workbench:
     name: Build workbench image
     needs: sandbox
-    uses: ./.github/workflows/docker-build-multiarch.yml
+    uses: $/.github/workflows/docker-build-multiarch.yml
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     permissions:

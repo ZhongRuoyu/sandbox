@@ -175,7 +175,7 @@ jobs:
             base-image: alpine:latest
             arches: x86_64 aarch64
     name: Build - ${{ matrix.primary-tag }}
-    uses: ./.github/workflows/docker-build.yml
+    uses: $/.github/workflows/docker-build.yml
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     permissions:
